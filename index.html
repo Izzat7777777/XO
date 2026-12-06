@@ -69,7 +69,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 const CONFIG = {
   TELEGRAM_ONLY: true,                          // true: o'yin faqat Telegram ichida ochiladi
   DEMO: true,                                   // true: raqib o'rniga kompyuter o'ynaydi (server ulanguncha)
-  BOT_LINK: "https://t.me/BOT_USERNAME/APP_SHORT_NAME" // BotFather'dagi bot va Mini App nomi bilan almashtiring
+  BOT_LINK: "https://t.me/XO_Duel_bot/play" // BotFather'dagi bot va Mini App nomi bilan almashtiring
 };
 const IMG = {
   lang: "1796559397431.jpg", main: "1796559456217.jpg", icons: "1796559459626.png",
@@ -260,7 +260,7 @@ const R = {
     ui.innerHTML = `<div class="spin" style="${P(384, 500, 170, 170)}"></div>` +
       lbl(384, 720, 660, t("wait") + '<span class="dots"></span>', 68) + btn("home", 384, 900, 480, 120, t("main"));
     /* HAQIQIY ONLAYN: shu yerda serverga "raqib qidir" so'rovi yuboriladi (til bo'yicha, 5 soniyadan keyin global). */
-    if (CONFIG.DEMO) mm = setTimeout(() => startGame(mode), 3500);
+    if (CONFIG.DEMO && mode === "random") mm = setTimeout(() => startGame(mode), 3500);
   },
   invite() {
     pendingInvite = false;
