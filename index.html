@@ -67,6 +67,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 <script>
 /* ===== SOZLAMALAR ===== */
 const CONFIG = {
+  TELEGRAM_ONLY: true,                          // true: o'yin faqat Telegram ichida ochiladi
   DEMO: true,                                   // true: raqib o'rniga kompyuter o'ynaydi (server ulanguncha)
   BOT_LINK: "https://t.me/BOT_USERNAME/APP_SHORT_NAME" // BotFather'dagi bot va Mini App nomi bilan almashtiring
 };
@@ -106,7 +107,8 @@ fil:["Maglaro","Sa contact","Random na manlalaro","Naghihintay","Pangunahing men
 uz:["O‘yin","Kontakt bilan","Begona o‘yinchi","Kutilmoqda","Asosiy oyna","Skinlar","Ha","Yo‘q","G‘alaba!","Mag‘lubiyat","Durang","Sizning navbatingiz","Raqib navbati","Bosing!","Sizni o‘yinga taklif qilishdi!","Ballga almashtirasizmi?","Joylashtirasizmi?","Ballar yetarli emas","Tez orada","O‘yin"],
 ms:["Main","Dengan kenalan","Pemain rawak","Menunggu","Menu utama","Skin","Ya","Tidak","Menang!","Kalah","Seri","Giliran anda","Giliran lawan","Ketik!","Anda dijemput bermain!","Tukar dengan mata?","Pakai?","Mata tidak mencukupi","Akan datang","Permainan"]
 };
-const t = k => (T[S.lang] || T.en)[K.indexOf(k)];
+const BOT = {en:"With a bot",ru:"С ботом",es:"Con un bot",pt:"Com um bot",ar:"ضد البوت",hi:"बॉट के साथ",id:"Lawan bot",zh:"与机器人",fr:"Avec un bot",de:"Gegen Bot",tr:"Botla",ja:"ボットと",fil:"Kasama ang bot",uz:"Bot bilan",ms:"Dengan bot"};
+const t = k => k === "bot" ? (BOT[S.lang] || BOT.en) : (T[S.lang] || T.en)[K.indexOf(k)];
 
 /* ===== SKINLAR ===== */
 const SKINS = [
@@ -248,7 +250,7 @@ const R = {
     setBg("main");
     let h = `<div class="glass" style="${P(690, 90, 124, 124)}"></div>` + ico("globe", 690, 90, 100, "chlang");
     if (!menu) h += ico("play", 384, 560, 300, "menu") + lbl(384, 770, 560, t("play"), 78, "menu");
-    else h += ico("play", 384, 400, 200, "menu") + btn("contact", 384, 620, 480, 120, t("contact")) + btn("stranger", 384, 785, 480, 120, t("stranger"));
+    else h += ico("play", 384, 400, 180, "menu") + btn("contact", 384, 570, 480, 100, t("contact")) + btn("stranger", 384, 690, 480, 100, t("stranger")) + btn("bot", 384, 810, 480, 100, t("bot"));
     h += ico("bag", 150, 960, 170, "shop") + lbl(150, 1075, 280, t("shop"), 44, "shop");
     h += ico("star", 620, 960, 170) + `<div class="num" style="${P(620, 980, 170, 100)}${F(62)}">${S.points}</div>`;
     ui.innerHTML = h;
@@ -373,7 +375,7 @@ function res(text, y, fs) { const r = $("#res"); r.style.cssText = P(384, y, 720
 function hideTurn() { $("#hint").textContent = ""; $("#botc").style.display = "none"; $("#topc").classList.remove("glow"); }
 function finish(w) {
   G.over = true; stopTimers(); $("#board").insertAdjacentHTML("beforeend", lineSvg(w.line)); hideTurn();
-  if (w.p === G.my) { S.points++; save(); SND.win(); startFX(); res(t("win"), 230, 84); }
+  if (w.p === G.my) { if (G.mode !== "bot") { S.points++; save(); } SND.win(); startFX(); res(t("win"), 230, 84); }
   else { SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); }
   later(endUI, 1300);
 }
@@ -386,7 +388,7 @@ function quitGame() {
 function endUI() {
   const e = $("#endui"); if (!e) return;
   if (G.mode === "random") { e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); return; }
-  Y = {yes: () => go("wait", "contact"), no: () => go("main")};
+  Y = {yes: () => G.mode === "bot" ? startGame("bot") : go("wait", "contact"), no: () => go("main")};
   e.innerHTML = lbl(384, 975, 520, t("game"), 52) + btn("yes", 234, 1095, 270, 110, t("yes")) + btn("no", 534, 1095, 270, 110, t("no"));
 }
 addEventListener("offline", () => { if (cur === "game" && G && !G.over) { const e = $("#endui"); if (e) e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); } });
@@ -410,6 +412,7 @@ const act = {
   chlang: () => go("lang"),
   menu: () => go("main", cur === "main" && !ui.querySelector('[data-a="contact"]')),
   stranger: () => go("wait", "random"),
+  bot: () => startGame("bot"),
   contact: () => {
     const link = CONFIG.BOT_LINK + "?startapp=inv_" + uid;
     const url = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(t("invited"));
@@ -434,6 +437,10 @@ ui.addEventListener("click", e => {
 
 /* ===== BOSHLASH ===== */
 (async () => {
+  if (CONFIG.TELEGRAM_ONLY && !(tg && tg.initData)) {
+    $("#loader").innerHTML = `<div style="text-align:center;padding:28px;line-height:1.5;font-size:22px">Bu o‘yin faqat Telegram ichida ishlaydi.<br>This game works only inside Telegram.<br>Эта игра работает только в Telegram.<br><br><a href="${CONFIG.BOT_LINK}" style="display:inline-block;background:#f26b1d;color:#fff;padding:14px 28px;border-radius:30px;text-decoration:none;font-weight:900">Telegram</a></div>`;
+    return;
+  }
   await Promise.all([loadAssets(), store.load()]);
   applySkin(); $("#loader").remove();
   if (S.lang) document.documentElement.lang = S.lang;
