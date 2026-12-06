@@ -1,1 +1,444 @@
-<h1>XO tez orada</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>XO</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--u:.5px;--ph:0deg;--bh:0deg}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg,#19a8b3,#53d3c0 45%,#f7b05a 80%,#f68a47);font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage{position:absolute;top:0;left:50%;width:calc(768*var(--u));height:100%;transform:translateX(-50%);overflow:hidden}
+#stage.gray{filter:grayscale(1) contrast(.92)}
+#bg{position:absolute;inset:0;filter:hue-rotate(var(--bh))}
+#ui{position:absolute;inset:0}
+#fx{position:fixed;inset:0;pointer-events:none;display:none;z-index:9}
+#ad{position:fixed;left:0;right:0;bottom:0;height:12vh;z-index:5;background:linear-gradient(90deg,#27b4b0,#f9a74f);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-weight:700;font-size:14px;letter-spacing:.5px}
+#loader{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:800;background:linear-gradient(#19a8b3,#f68a47)}
+.btn,.card,.ico,.lbl,.num,.glass,.av,.x,.cnt,.spin,#board,.list,#endui,#res{position:absolute}
+.btn{border:0;border-radius:calc(40*var(--u));background:linear-gradient(#ffb347,#f26b1d);color:#fff;font-weight:900;font-family:inherit;line-height:1.05;padding:0 .4em;box-shadow:0 calc(8*var(--u)) 0 #a8480f,0 calc(16*var(--u)) calc(22*var(--u)) rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.28)}
+.btn:active{transform:translateY(calc(6*var(--u)))}
+.lbl{display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-weight:900;line-height:1.1;pointer-events:none;-webkit-text-stroke:calc(7*var(--u)) #1b7f86;paint-order:stroke fill}
+.lbl.click{pointer-events:auto}
+.num{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;pointer-events:none;-webkit-text-stroke:calc(8*var(--u)) #b65a12;paint-order:stroke fill}
+.ico{object-fit:contain;filter:drop-shadow(0 calc(6*var(--u)) calc(6*var(--u)) rgba(0,0,0,.25))}
+.ico[data-a]:active{transform:scale(.93)}
+.glass{border-radius:50%;background:rgba(255,255,255,.38);pointer-events:none}
+.card{border:0;border-radius:calc(22*var(--u));background:rgba(255,255,255,.66);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(8*var(--u));color:#14595f;font-weight:800;font-family:inherit;padding:0;box-shadow:0 calc(5*var(--u)) 0 rgba(20,89,95,.35)}
+.card:active{background:#fff}
+.card span{line-height:1.05;text-align:center}
+.spin{border:calc(18*var(--u)) solid rgba(255,255,255,.55);border-top-color:#ff7a1a;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.dots::after{content:"";animation:dd 1.2s steps(4) infinite}
+@keyframes dd{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.av{border-radius:50%;background:#fff;border:calc(8*var(--u)) solid #f8a64e;display:flex;align-items:center;justify-content:center;font-size:calc(70*var(--u));pointer-events:none;overflow:hidden}
+.x{border:0;border-radius:50%;background:rgba(255,255,255,.7);color:#b2461a;font-weight:900;font-family:inherit;font-size:calc(52*var(--u));padding:0;box-shadow:0 calc(5*var(--u)) 0 rgba(0,0,0,.2)}
+.cnt{display:flex;align-items:center;justify-content:center;border-radius:calc(26*var(--u));background:rgba(255,255,255,.4);color:#14595f;font-weight:900;font-size:calc(56*var(--u))}
+.cnt.ring{border-radius:50%;background:radial-gradient(#fff,#ffe2b8);border:calc(14*var(--u)) solid #f26b1d;font-size:calc(104*var(--u));box-shadow:0 calc(8*var(--u)) 0 #a8480f}
+.glow{animation:gl .8s ease-in-out infinite alternate}
+@keyframes gl{from{box-shadow:0 0 0 rgba(255,210,63,0)}to{box-shadow:0 0 calc(40*var(--u)) calc(10*var(--u)) #ffd23f}}
+#board .grid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.cell{position:absolute;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center}
+.pc{width:calc(125*var(--u));height:calc(125*var(--u));object-fit:contain;filter:hue-rotate(var(--ph)) drop-shadow(0 calc(4*var(--u)) calc(4*var(--u)) rgba(0,0,0,.3))}
+.pc.sm{width:calc(70*var(--u));height:calc(70*var(--u))}
+.pop{animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:scale(1)}}
+.wl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wline{stroke-dasharray:1;stroke-dashoffset:1;animation:dr .6s ease-out forwards}
+@keyframes dr{to{stroke-dashoffset:0}}
+.list{overflow-y:auto;padding:calc(6*var(--u));-webkit-overflow-scrolling:touch}
+.row{display:flex;align-items:center;gap:calc(16*var(--u));height:calc(118*var(--u));margin-bottom:calc(12*var(--u));padding:0 calc(18*var(--u));border-radius:calc(24*var(--u));background:rgba(255,255,255,.7);color:#14595f;font-weight:800;box-shadow:0 calc(5*var(--u)) 0 rgba(20,89,95,.3)}
+.row:active{background:#fff}
+.row .pv{display:flex;width:calc(150*var(--u));justify-content:center;flex:none}
+.row .pv img{width:calc(66*var(--u));height:calc(66*var(--u));object-fit:contain}
+.row .pv i{display:block;width:calc(90*var(--u));height:calc(90*var(--u));border-radius:calc(18*var(--u))}
+.row .nm{flex:1;font-size:calc(38*var(--u))}
+.row .pr{display:flex;align-items:center;gap:calc(6*var(--u));font-size:calc(34*var(--u));color:#b2461a;text-align:right}
+.row .pr img{width:calc(44*var(--u));height:calc(44*var(--u))}
+</style>
+</head>
+<body>
+<div id="stage"><div id="bg"></div><div id="ui"></div></div>
+<canvas id="fx"></canvas>
+<div id="ad">Ad · Adsgram</div>
+<div id="loader">…</div>
+
+<script>
+/* ===== SOZLAMALAR ===== */
+const CONFIG = {
+  DEMO: true,                                   // true: raqib o'rniga kompyuter o'ynaydi (server ulanguncha)
+  BOT_LINK: "https://t.me/BOT_USERNAME/APP_SHORT_NAME" // BotFather'dagi bot va Mini App nomi bilan almashtiring
+};
+const IMG = {
+  lang: "1796559397431.jpg", main: "1796559456217.jpg", icons: "1796559459626.png",
+  game: "1796560038603.jpg", grid: "1796560091827.png", xo: "1796560095307.png", shop: "1796560127828.jpg"
+};
+
+/* ===== TELEGRAM ===== */
+const tg = window.Telegram && Telegram.WebApp;
+try { if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor("#19a8b3"); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } } catch (e) {}
+const uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
+const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("inv") || "";
+let pendingInvite = startParam.indexOf("inv_") === 0;
+
+/* ===== TILLAR ===== */
+const LANGS = [
+  ["en","🇬🇧","English"],["ru","🇷🇺","Русский"],["es","🇪🇸","Español"],["pt","🇧🇷","Português"],["ar","🇸🇦","العربية"],
+  ["hi","🇮🇳","हिन्दी"],["id","🇮🇩","Indonesia"],["zh","🇨🇳","中文"],["fr","🇫🇷","Français"],["de","🇩🇪","Deutsch"],
+  ["tr","🇹🇷","Türkçe"],["ja","🇯🇵","日本語"],["fil","🇵🇭","Filipino"],["uz","🇺🇿","O‘zbekcha"],["ms","🇲🇾","Bahasa Melayu"]
+];
+const K = ["play","contact","stranger","wait","main","shop","yes","no","win","lose","draw","mine","theirs","tap","invited","exch","place","nopts","soon","game"];
+const T = {
+en:["Play","With a contact","Random player","Waiting","Main menu","Skins","Yes","No","Victory!","Defeat","Draw","Your turn","Opponent's turn","Tap!","You've been invited to play!","Exchange for points?","Equip it?","Not enough points","Coming soon","Game"],
+ru:["Играть","С контактом","Случайный игрок","Ожидание","Главное меню","Скины","Да","Нет","Победа!","Поражение","Ничья","Ваш ход","Ход соперника","Жми!","Вас приглашают в игру!","Обменять на очки?","Применить?","Недостаточно очков","Скоро","Игра"],
+es:["Jugar","Con un contacto","Jugador al azar","Esperando","Menú principal","Skins","Sí","No","¡Victoria!","Derrota","Empate","Tu turno","Turno del rival","¡Toca!","¡Te invitaron a jugar!","¿Canjear por puntos?","¿Equiparlo?","Puntos insuficientes","Próximamente","Juego"],
+pt:["Jogar","Com um contato","Jogador aleatório","Aguardando","Menu principal","Skins","Sim","Não","Vitória!","Derrota","Empate","Sua vez","Vez do adversário","Toque!","Você foi convidado para jogar!","Trocar por pontos?","Equipar?","Pontos insuficientes","Em breve","Jogo"],
+ar:["العب","مع جهة اتصال","لاعب عشوائي","في الانتظار","القائمة الرئيسية","السكنات","نعم","لا","فوز!","هزيمة","تعادل","دورك","دور الخصم","اضغط!","تمت دعوتك للعب!","استبدال بالنقاط؟","تفعيله؟","نقاط غير كافية","قريباً","لعبة"],
+hi:["खेलें","संपर्क के साथ","अनजान खिलाड़ी","प्रतीक्षा","मुख्य मेनू","स्किन","हाँ","नहीं","जीत!","हार","ड्रॉ","आपकी बारी","विरोधी की बारी","टैप करें!","आपको खेलने के लिए आमंत्रित किया गया है!","अंकों से बदलें?","लगाएँ?","अंक पर्याप्त नहीं","जल्द आ रहा है","खेल"],
+id:["Main","Dengan kontak","Pemain acak","Menunggu","Menu utama","Skin","Ya","Tidak","Menang!","Kalah","Seri","Giliranmu","Giliran lawan","Ketuk!","Kamu diundang bermain!","Tukar dengan poin?","Pakai?","Poin tidak cukup","Segera hadir","Game"],
+zh:["开始","与联系人","随机玩家","等待中","主菜单","皮肤","是","否","胜利！","失败","平局","你的回合","对手回合","点击！","你被邀请来玩游戏！","用积分兑换？","装备？","积分不足","即将推出","游戏"],
+fr:["Jouer","Avec un contact","Joueur aléatoire","En attente","Menu principal","Skins","Oui","Non","Victoire !","Défaite","Égalité","Ton tour","Tour de l'adversaire","Appuie !","Tu es invité à jouer !","Échanger contre des points ?","Équiper ?","Points insuffisants","Bientôt","Jeu"],
+de:["Spielen","Mit Kontakt","Zufälliger Spieler","Warten","Hauptmenü","Skins","Ja","Nein","Sieg!","Niederlage","Unentschieden","Du bist dran","Gegner ist dran","Tippen!","Du wurdest zum Spiel eingeladen!","Gegen Punkte tauschen?","Ausrüsten?","Nicht genug Punkte","Demnächst","Spiel"],
+tr:["Oyna","Kişiyle","Rastgele oyuncu","Bekleniyor","Ana menü","Kostümler","Evet","Hayır","Zafer!","Yenilgi","Berabere","Sıra sende","Rakibin sırası","Dokun!","Oyuna davet edildin!","Puanla değiştirilsin mi?","Kullanılsın mı?","Yetersiz puan","Yakında","Oyun"],
+ja:["プレイ","連絡先と","ランダム対戦","待機中","メインメニュー","スキン","はい","いいえ","勝利！","敗北","引き分け","あなたの番","相手の番","タップ！","ゲームに招待されました！","ポイントと交換しますか？","装備しますか？","ポイントが足りません","近日公開","ゲーム"],
+fil:["Maglaro","Sa contact","Random na manlalaro","Naghihintay","Pangunahing menu","Skins","Oo","Hindi","Panalo!","Talo","Tabla","Iyong turn","Turn ng kalaban","I-tap!","Inimbitahan kang maglaro!","Ipapalit sa puntos?","Gamitin?","Kulang ang puntos","Malapit na","Laro"],
+uz:["O‘yin","Kontakt bilan","Begona o‘yinchi","Kutilmoqda","Asosiy oyna","Skinlar","Ha","Yo‘q","G‘alaba!","Mag‘lubiyat","Durang","Sizning navbatingiz","Raqib navbati","Bosing!","Sizni o‘yinga taklif qilishdi!","Ballga almashtirasizmi?","Joylashtirasizmi?","Ballar yetarli emas","Tez orada","O‘yin"],
+ms:["Main","Dengan kenalan","Pemain rawak","Menunggu","Menu utama","Skin","Ya","Tidak","Menang!","Kalah","Seri","Giliran anda","Giliran lawan","Ketik!","Anda dijemput bermain!","Tukar dengan mata?","Pakai?","Mata tidak mencukupi","Akan datang","Permainan"]
+};
+const t = k => (T[S.lang] || T.en)[K.indexOf(k)];
+
+/* ===== SKINLAR ===== */
+const SKINS = [
+  {id:"p0",t:"piece",hue:0,price:0,n:{en:"Classic",ru:"Классика",uz:"Klassik"}},
+  {id:"p1",t:"piece",hue:100,price:3,n:{en:"Lime",ru:"Лайм",uz:"Laym"}},
+  {id:"p2",t:"piece",hue:200,price:6,n:{en:"Candy",ru:"Конфета",uz:"Konfet"}},
+  {id:"p3",t:"piece",hue:300,stars:25,n:{en:"Royal",ru:"Королевский",uz:"Qirollik"}},
+  {id:"b0",t:"bg",hue:0,price:0,n:{en:"Classic background",ru:"Классический фон",uz:"Klassik fon"}},
+  {id:"b1",t:"bg",hue:70,price:5,n:{en:"Mint background",ru:"Мятный фон",uz:"Yalpiz fon"}},
+  {id:"b2",t:"bg",hue:180,stars:30,n:{en:"Galaxy background",ru:"Фон Галактика",uz:"Galaktika fon"}}
+];
+const skinName = s => s.n[S.lang] || s.n.en;
+
+/* ===== SAQLASH (Telegram CloudStorage + localStorage) ===== */
+let S = {lang:null, points:0, owned:["p0","b0"], ep:"p0", eb:"b0"};
+const store = {
+  async load() {
+    try { const v = JSON.parse(localStorage.getItem("xo") || "null"); if (v) S = Object.assign(S, v); } catch (e) {}
+    if (tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) {
+      await new Promise(res => {
+        const to = setTimeout(res, 2000);
+        try { tg.CloudStorage.getItem("xo", (err, val) => { clearTimeout(to); try { if (!err && val) S = Object.assign(S, JSON.parse(val)); } catch (e) {} res(); }); } catch (e) { clearTimeout(to); res(); }
+      });
+    }
+  },
+  save() {
+    const s = JSON.stringify(S);
+    try { localStorage.setItem("xo", s); } catch (e) {}
+    try { if (tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) tg.CloudStorage.setItem("xo", s); } catch (e) {}
+  }
+};
+const save = () => store.save();
+
+/* ===== YORDAMCHILAR ===== */
+const $ = s => document.querySelector(s);
+const stage = $("#stage"), bgEl = $("#bg"), ui = $("#ui");
+const P = (x, y, w, h) => `left:calc(${x - w / 2}*var(--u));top:calc(${y - h / 2}*var(--u));width:calc(${w}*var(--u));height:calc(${h}*var(--u));`;
+const F = n => `font-size:calc(${n}*var(--u));`;
+const fit = () => document.documentElement.style.setProperty("--u", Math.min(innerWidth / 768, innerHeight / 1376) + "px");
+addEventListener("resize", fit); fit();
+
+const IC = {};
+const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+function crop(img, r) {
+  if (!img) return "";
+  const k = img.naturalWidth / 1408, c = document.createElement("canvas");
+  c.width = r[2] * k; c.height = r[3] * k;
+  c.getContext("2d").drawImage(img, r[0] * k, r[1] * k, r[2] * k, r[3] * k, 0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+async function loadAssets() {
+  const [ic, gr, xo] = await Promise.all([loadImg(IMG.icons), loadImg(IMG.grid), loadImg(IMG.xo)]);
+  IC.globe = crop(ic, [60, 220, 315, 315]); IC.bag = crop(ic, [405, 215, 285, 325]);
+  IC.star = crop(ic, [715, 235, 295, 285]); IC.play = crop(ic, [1030, 225, 325, 320]);
+  IC.grid = crop(gr, [405, 85, 600, 595]);
+  IC.x = crop(xo, [165, 150, 435, 470]); IC.o = crop(xo, [785, 150, 475, 470]);
+  [IMG.lang, IMG.main, IMG.game, IMG.shop].forEach(s => { const i = new Image(); i.src = s; });
+}
+const setBg = k => { bgEl.style.background = `url(${IMG[k]}) top center/100% auto no-repeat,linear-gradient(90deg,#2ab3b1,#f8a64e)`; };
+const btn = (a, x, y, w, h, txt) => `<button class="btn" data-a="${a}" style="${P(x, y, w, h)}${F(h * .4)}">${txt}</button>`;
+const lbl = (x, y, w, txt, fs, a) => `<div class="lbl${a ? " click" : ""}" ${a ? `data-a="${a}"` : ""} style="${P(x, y, w, fs * 1.4)}${F(fs)}">${txt}</div>`;
+const ico = (k, x, y, s, a) => `<img class="ico" src="${IC[k]}" ${a ? `data-a="${a}"` : ""} style="${P(x, y, s, s)}">`;
+
+/* ===== OVOZLAR (kod bilan yaratiladi, fayl kerak emas) ===== */
+let AC;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); return AC; }
+function tone(f, d, ty, v, at, f2) {
+  const a = ac(); if (!a) return; const t0 = a.currentTime + (at || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = ty || "sine"; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+  g.gain.setValueAtTime(v || .2, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + d);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d + .02);
+}
+function scratch(d, at, fq) {
+  const a = ac(); if (!a) return; const n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), dt = b.getChannelData(0);
+  for (let i = 0; i < n; i++) dt[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = a.createBufferSource(); s.buffer = b; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = fq || 2800; bp.Q.value = .8;
+  const g = a.createGain(); g.gain.value = .6; s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(a.currentTime + (at || 0));
+}
+const SND = {
+  click: () => tone(700, .06, "triangle", .15),
+  x: () => { scratch(.09, 0, 3200); scratch(.09, .11, 2600); },
+  o: () => scratch(.3, 0, 2200),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .35, "sine", .22, i * .13)),
+  lose: () => { tone(400, .5, "sawtooth", .12, 0, 140); tone(300, .6, "sawtooth", .1, .3, 100); },
+  draw: () => { tone(440, .2, "triangle", .18); tone(440, .3, "triangle", .18, .25); }
+};
+
+/* ===== KONFETTI VA SALYUT ===== */
+let fxRaf = 0, fxT = 0;
+function startFX() {
+  stopFX();
+  const c = $("#fx"), x = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight; c.style.display = "block";
+  let ps = []; const cols = ["#ff5a5f", "#ffd23f", "#3bceac", "#4d9de0", "#9b5de5", "#ff9f1c"];
+  const conf = n => { for (let i = 0; i < n; i++) ps.push({t: "c", x: Math.random() * c.width, y: -20, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.random() * cols.length | 0], life: 1e3}); };
+  const burst = () => { const bx = c.width * (.15 + Math.random() * .7), by = c.height * (.12 + Math.random() * .4), col = cols[Math.random() * cols.length | 0];
+    for (let i = 0; i < 55; i++) { const a = Math.random() * 6.283, sp = 2 + Math.random() * 5; ps.push({t: "f", x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: col, life: 70}); } };
+  let n = 0; fxT = setInterval(() => { if (n++ < 16) { conf(14); if (n % 2 === 0) burst(); } }, 250);
+  (function loop() {
+    x.clearRect(0, 0, c.width, c.height); ps = ps.filter(p => p.life > 0 && p.y < c.height + 30);
+    ps.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.t === "f") { p.vy += .08; p.vx *= .98; x.globalAlpha = Math.max(p.life / 70, 0); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, 3, 0, 6.283); x.fill(); }
+      else { p.r += p.vr; x.globalAlpha = 1; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }
+    });
+    fxRaf = requestAnimationFrame(loop);
+  })();
+}
+function stopFX() { cancelAnimationFrame(fxRaf); clearInterval(fxT); const c = $("#fx"); c.style.display = "none"; }
+
+/* ===== NAVIGATSIYA ===== */
+let cur = "", mm = 0, Y = {}, G = null, TM = [], cycle = 0;
+const later = (fn, ms) => { const id = setTimeout(fn, ms); TM.push(id); return id; };
+function stopTimers() { TM.forEach(clearTimeout); TM = []; clearInterval(cycle); }
+function go(name, arg) {
+  stopTimers(); clearTimeout(mm); stopFX(); stage.classList.remove("gray");
+  cur = name; R[name](arg);
+}
+function ynScreen(bgk, title, sub, yes, no) {
+  setBg(bgk); Y = {yes, no};
+  ui.innerHTML = lbl(384, 440, 640, title, 54) + (sub ? lbl(384, 640, 620, sub, 70) : "") +
+    btn("yes", 234, 840, 270, 120, t("yes")) + btn("no", 534, 840, 270, 120, t("no"));
+}
+function okScreen(bgk, title, back) {
+  setBg(bgk); Y = {yes: back};
+  ui.innerHTML = lbl(384, 520, 640, title, 60) + btn("yes", 384, 760, 300, 120, "OK");
+}
+
+const R = {
+  lang() {
+    setBg("lang");
+    let h = lbl(384, 410, 700, "🌐 Language · Язык · Til", 44);
+    LANGS.forEach((l, i) => {
+      const c = i % 5, r = Math.floor(i / 5);
+      h += `<button class="card" data-a="setlang" data-l="${l[0]}" style="${P(384 + (c - 2) * 128, 560 + r * 182, 118, 170)}"><span style="${F(58)}">${l[1]}</span><span style="${F(19)}">${l[2]}</span></button>`;
+    });
+    ui.innerHTML = h;
+  },
+  main(menu) {
+    setBg("main");
+    let h = `<div class="glass" style="${P(690, 90, 124, 124)}"></div>` + ico("globe", 690, 90, 100, "chlang");
+    if (!menu) h += ico("play", 384, 560, 300, "menu") + lbl(384, 770, 560, t("play"), 78, "menu");
+    else h += ico("play", 384, 400, 200, "menu") + btn("contact", 384, 620, 480, 120, t("contact")) + btn("stranger", 384, 785, 480, 120, t("stranger"));
+    h += ico("bag", 150, 960, 170, "shop") + lbl(150, 1075, 280, t("shop"), 44, "shop");
+    h += ico("star", 620, 960, 170) + `<div class="num" style="${P(620, 980, 170, 100)}${F(62)}">${S.points}</div>`;
+    ui.innerHTML = h;
+  },
+  wait(mode) {
+    setBg("main");
+    ui.innerHTML = `<div class="spin" style="${P(384, 500, 170, 170)}"></div>` +
+      lbl(384, 720, 660, t("wait") + '<span class="dots"></span>', 68) + btn("home", 384, 900, 480, 120, t("main"));
+    /* HAQIQIY ONLAYN: shu yerda serverga "raqib qidir" so'rovi yuboriladi (til bo'yicha, 5 soniyadan keyin global). */
+    if (CONFIG.DEMO) mm = setTimeout(() => startGame(mode), 3500);
+  },
+  invite() {
+    pendingInvite = false;
+    ynScreen("main", t("invited"), "", () => startGame("contact"), () => go("main"));
+  },
+  shop() {
+    setBg("shop");
+    const rows = SKINS.map(s => {
+      const own = S.owned.includes(s.id), eq = (s.t === "piece" ? S.ep : S.eb) === s.id;
+      const pv = s.t === "piece"
+        ? `<img src="${IC.x}" style="filter:hue-rotate(${s.hue}deg)"><img src="${IC.o}" style="filter:hue-rotate(${s.hue}deg)">`
+        : `<i style="background:linear-gradient(135deg,#2ab3b1,#f8a64e);filter:hue-rotate(${s.hue}deg)"></i>`;
+      const pr = own ? (eq ? "✅" : "✔") : s.stars ? `⭐ ${s.stars}` : `<img src="${IC.star}">${s.price}`;
+      return `<div class="row" data-a="skin" data-id="${s.id}"><span class="pv">${pv}</span><span class="nm">${skinName(s)}</span><span class="pr">${pr}</span></div>`;
+    }).join("");
+    ui.innerHTML = lbl(384, 215, 480, t("shop"), 56) +
+      `<div class="glass" style="${P(705, 75, 100, 100)}"></div><button class="x" data-a="home" style="${P(705, 75, 90, 90)}">✕</button>` +
+      `<div class="list" style="${P(384, 640, 540, 740)}">${rows}</div>`;
+  },
+  game() {}
+};
+
+/* ===== O'YIN ===== */
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const CX = [.208, .498, .790], CY = [.203, .489, .778], BW = 640, BH = 635;
+const winOf = b => { for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return {p: b[l[0]], line: l}; return null; };
+const pieceImg = p => `<img class="pc sm" src="${IC[p.toLowerCase()]}">`;
+
+function startGame(mode) {
+  clearTimeout(mm); stopTimers(); stopFX(); stage.classList.remove("gray");
+  cur = "game"; setBg("game");
+  G = {mode, board: Array(9).fill(""), my: "", opp: "", turn: "", over: false, phase: "duel", myNum: 1, opNum: 1, myStop: false, opStop: false, last: -1};
+  let cells = "";
+  for (let i = 0; i < 9; i++) cells += `<button class="cell" data-a="cell" data-i="${i}" style="left:calc(${CX[i % 3] * BW - 75}*var(--u));top:calc(${CY[Math.floor(i / 3)] * BH - 75}*var(--u));width:calc(150*var(--u));height:calc(150*var(--u))"></button>`;
+  ui.innerHTML =
+    `<div class="av" style="${P(90, 95, 130, 130)}">🤖</div>` +
+    `<div class="glass" style="${P(712, 70, 100, 100)}"></div><button class="x" data-a="exit" style="${P(712, 70, 90, 90)}">✕</button>` +
+    `<div id="topc" class="cnt" style="${P(384, 97, 230, 95)}"></div>` +
+    `<div id="botc" class="cnt ring" data-a="stop" style="${P(384, 1118, 210, 210)}"></div>` +
+    `<div id="hint" class="lbl" style="${P(384, 985, 700, 60)}${F(42)}"></div>` +
+    `<div id="board" style="${P(384, 600, BW, BH)}"><img class="grid" src="${IC.grid}">${cells}</div>` +
+    `<div id="res" class="lbl" style="display:none"></div><div id="endui"></div>`;
+  startDuel();
+}
+function startDuel() {
+  G.phase = "duel"; G.myStop = G.opStop = false;
+  const botc = $("#botc"); botc.className = "cnt ring"; botc.setAttribute("data-a", "stop"); botc.style.cssText = P(384, 1118, 210, 210);
+  $("#hint").textContent = t("tap");
+  const upd = () => { $("#topc").textContent = G.opNum; botc.textContent = G.myNum; }; upd();
+  clearInterval(cycle);
+  cycle = setInterval(() => { if (!G.myStop) G.myNum = G.myNum % 10 + 1; if (!G.opStop) G.opNum = G.opNum % 10 + 1; upd(); }, 100);
+  /* HAQIQIY ONLAYN: raqib raqamini server yuboradi. Hozir kompyuter tasodifiy to'xtatadi. */
+  later(() => { G.opStop = true; G.opNum = 1 + Math.floor(Math.random() * 10); upd(); checkDuel(); }, 1500 + Math.random() * 2500);
+}
+function stopMine() { if (!G || G.phase !== "duel" || G.myStop) return; G.myStop = true; SND.click(); $("#botc").textContent = G.myNum; checkDuel(); }
+function checkDuel() {
+  if (!(G.myStop && G.opStop)) return;
+  clearInterval(cycle);
+  $("#topc").textContent = G.opNum; $("#botc").textContent = G.myNum;
+  if (G.myNum === G.opNum) { later(startDuel, 1000); return; }
+  const iStart = G.myNum > G.opNum; G.my = iStart ? "X" : "O"; G.opp = iStart ? "O" : "X"; G.turn = "X"; G.phase = "wait";
+  later(() => {
+    G.phase = "play";
+    const botc = $("#botc"); botc.className = "cnt"; botc.removeAttribute("data-a"); botc.style.cssText = P(384, 1118, 230, 95);
+    turnUI(); botMaybe();
+  }, 900);
+}
+function turnUI() {
+  $("#topc").innerHTML = pieceImg(G.opp); $("#botc").innerHTML = pieceImg(G.my);
+  $("#topc").classList.toggle("glow", G.turn === G.opp); $("#botc").classList.toggle("glow", G.turn === G.my);
+  $("#hint").textContent = G.turn === G.my ? t("mine") : t("theirs");
+}
+function drawCells() {
+  document.querySelectorAll(".cell").forEach((c, i) => {
+    const p = G.board[i];
+    c.innerHTML = p ? `<img class="pc ${G.last === i ? "pop" : ""}" src="${IC[p.toLowerCase()]}">` : "";
+  });
+}
+function place(i, p) {
+  G.board[i] = p; G.last = i; drawCells(); SND[p === "X" ? "x" : "o"]();
+  const w = winOf(G.board);
+  if (w) return finish(w);
+  if (G.board.every(Boolean)) return drawGame();
+  G.turn = p === "X" ? "O" : "X"; turnUI(); botMaybe();
+}
+function botPick() {
+  const b = G.board, e = b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  const find = p => e.find(i => { const c = b.slice(); c[i] = p; return winOf(c); });
+  if (Math.random() < .2) return e[Math.floor(Math.random() * e.length)];
+  let m = find(G.opp); if (m === undefined) m = find(G.my);
+  if (m !== undefined) return m;
+  if (!b[4]) return 4;
+  const cr = [0, 2, 6, 8].filter(i => !b[i]); if (cr.length) return cr[Math.floor(Math.random() * cr.length)];
+  return e[Math.floor(Math.random() * e.length)];
+}
+function botMaybe() {
+  if (G.over || G.turn !== G.opp) return;
+  /* HAQIQIY ONLAYN: bu yerda raqib yurishini serverdan kutamiz. */
+  later(() => { if (!G.over) place(botPick(), G.opp); }, 700 + Math.random() * 600);
+}
+function cellClick(i) {
+  if (!G || G.phase !== "play" || G.over || G.turn !== G.my || G.board[i]) return;
+  place(i, G.my); /* HAQIQIY ONLAYN: yurish serverga yuboriladi. */
+}
+function lineSvg(l) {
+  const a = [CX[l[0] % 3] * BW, CY[Math.floor(l[0] / 3)] * BH], b = [CX[l[2] % 3] * BW, CY[Math.floor(l[2] / 3)] * BH];
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, e = 70;
+  const c = `x1="${a[0] - ux * e}" y1="${a[1] - uy * e}" x2="${b[0] + ux * e}" y2="${b[1] + uy * e}" pathLength="1" stroke-linecap="round" class="wline"`;
+  return `<svg class="wl" viewBox="0 0 ${BW} ${BH}"><line ${c} stroke="#c44a00" stroke-width="32"/><line ${c} stroke="#ffd23f" stroke-width="16"/></svg>`;
+}
+function res(text, y, fs) { const r = $("#res"); r.style.cssText = P(384, y, 720, fs * 1.4) + F(fs); r.innerHTML = text; }
+function hideTurn() { $("#hint").textContent = ""; $("#botc").style.display = "none"; $("#topc").classList.remove("glow"); }
+function finish(w) {
+  G.over = true; stopTimers(); $("#board").insertAdjacentHTML("beforeend", lineSvg(w.line)); hideTurn();
+  if (w.p === G.my) { S.points++; save(); SND.win(); startFX(); res(t("win"), 230, 84); }
+  else { SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); }
+  later(endUI, 1300);
+}
+function drawGame() { G.over = true; stopTimers(); hideTurn(); SND.draw(); res(t("draw"), 560, 110); later(endUI, 1000); }
+function quitGame() {
+  if (!G) return go("main");
+  if (G.over) return go("main");
+  G.over = true; stopTimers(); hideTurn(); SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); endUI();
+}
+function endUI() {
+  const e = $("#endui"); if (!e) return;
+  if (G.mode === "random") { e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); return; }
+  Y = {yes: () => go("wait", "contact"), no: () => go("main")};
+  e.innerHTML = lbl(384, 975, 520, t("game"), 52) + btn("yes", 234, 1095, 270, 110, t("yes")) + btn("no", 534, 1095, 270, 110, t("no"));
+}
+addEventListener("offline", () => { if (cur === "game" && G && !G.over) { const e = $("#endui"); if (e) e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); } });
+
+/* ===== SKIN ===== */
+function applySkin() {
+  const p = SKINS.find(s => s.id === S.ep), b = SKINS.find(s => s.id === S.eb), r = document.documentElement.style;
+  r.setProperty("--ph", (p ? p.hue : 0) + "deg"); r.setProperty("--bh", (b ? b.hue : 0) + "deg");
+}
+function skinTap(id) {
+  const s = SKINS.find(k => k.id === id);
+  if (S.owned.includes(id)) return ynScreen("shop", t("place"), skinName(s), () => { if (s.t === "piece") S.ep = id; else S.eb = id; applySkin(); save(); go("shop"); }, () => go("shop"));
+  if (s.stars) return okScreen("shop", t("soon") + " ⭐ " + s.stars, () => go("shop"));  /* Telegram Stars to'lovi server talab qiladi */
+  if (S.points < s.price) return okScreen("shop", t("nopts"), () => go("shop"));
+  ynScreen("shop", t("exch") + " (" + s.price + ")", skinName(s), () => { S.points -= s.price; S.owned.push(id); save(); go("shop"); }, () => go("shop"));
+}
+
+/* ===== TUGMALAR ===== */
+const act = {
+  setlang: d => { S.lang = d.l; document.documentElement.lang = d.l; save(); go(pendingInvite ? "invite" : "main"); },
+  chlang: () => go("lang"),
+  menu: () => go("main", cur === "main" && !ui.querySelector('[data-a="contact"]')),
+  stranger: () => go("wait", "random"),
+  contact: () => {
+    const link = CONFIG.BOT_LINK + "?startapp=inv_" + uid;
+    const url = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(t("invited"));
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+    go("wait", "contact");
+  },
+  home: () => go("main"),
+  shop: () => go("shop"),
+  skin: d => skinTap(d.id),
+  yes: () => Y.yes && Y.yes(),
+  no: () => Y.no && Y.no(),
+  stop: () => stopMine(),
+  cell: d => cellClick(+d.i),
+  exit: () => quitGame()
+};
+ui.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b || !act[b.dataset.a]) return;
+  ac(); if (b.dataset.a !== "cell" && b.dataset.a !== "stop") SND.click();
+  try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); } catch (x) {}
+  act[b.dataset.a](b.dataset);
+});
+
+/* ===== BOSHLASH ===== */
+(async () => {
+  await Promise.all([loadAssets(), store.load()]);
+  applySkin(); $("#loader").remove();
+  if (S.lang) document.documentElement.lang = S.lang;
+  if (!S.lang) go("lang"); else if (pendingInvite) go("invite"); else go("main");
+})();
+</script>
+</body>
+</html>
