@@ -68,7 +68,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 /* ===== SOZLAMALAR ===== */
 const CONFIG = {
   TELEGRAM_ONLY: true,                          // true: o'yin faqat Telegram ichida ochiladi
-  DEMO: true,                                   // true: raqib o'rniga kompyuter o'ynaydi (server ulanguncha)
   BOT_LINK: "https://t.me/XO_Duel_bot/play" // BotFather'dagi bot va Mini App nomi bilan almashtiring
 };
 const IMG = {
@@ -82,6 +81,7 @@ try { if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor(
 const uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
 const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("inv") || "";
 let pendingInvite = startParam.indexOf("inv_") === 0;
+const INVITE_ID = pendingInvite ? startParam.slice(4) : "";
 
 /* ===== TILLAR ===== */
 const LANGS = [
@@ -108,7 +108,8 @@ uz:["O‘yin","Kontakt bilan","Begona o‘yinchi","Kutilmoqda","Asosiy oyna","Sk
 ms:["Main","Dengan kenalan","Pemain rawak","Menunggu","Menu utama","Skin","Ya","Tidak","Menang!","Kalah","Seri","Giliran anda","Giliran lawan","Ketik!","Anda dijemput bermain!","Tukar dengan mata?","Pakai?","Mata tidak mencukupi","Akan datang","Permainan"]
 };
 const BOT = {en:"With a bot",ru:"С ботом",es:"Con un bot",pt:"Com um bot",ar:"ضد البوت",hi:"बॉट के साथ",id:"Lawan bot",zh:"与机器人",fr:"Avec un bot",de:"Gegen Bot",tr:"Botla",ja:"ボットと",fil:"Kasama ang bot",uz:"Bot bilan",ms:"Dengan bot"};
-const t = k => k === "bot" ? (BOT[S.lang] || BOT.en) : (T[S.lang] || T.en)[K.indexOf(k)];
+const BOTQ = {en:"Continue with a bot?",ru:"Продолжить с ботом?",es:"¿Continuar con un bot?",pt:"Continuar com um bot?",ar:"هل تريد المتابعة مع البوت؟",hi:"क्या बॉट के साथ जारी रखें?",id:"Lanjut dengan bot?",zh:"与机器人继续？",fr:"Continuer avec un bot ?",de:"Mit einem Bot weiterspielen?",tr:"Botla devam edilsin mi?",ja:"ボットと続けますか？",fil:"Magpatuloy kasama ang bot?",uz:"Bot bilan davom ettirasizmi?",ms:"Teruskan dengan bot?"};
+const t = k => k === "botq" ? (BOTQ[S.lang] || BOTQ.en) : k === "bot" ? (BOT[S.lang] || BOT.en) : (T[S.lang] || T.en)[K.indexOf(k)];
 
 /* ===== SKINLAR ===== */
 const SKINS = [
@@ -124,23 +125,7 @@ const skinName = s => s.n[S.lang] || s.n.en;
 
 /* ===== SAQLASH (Telegram CloudStorage + localStorage) ===== */
 let S = {lang:null, points:0, owned:["p0","b0"], ep:"p0", eb:"b0"};
-const store = {
-  async load() {
-    try { const v = JSON.parse(localStorage.getItem("xo") || "null"); if (v) S = Object.assign(S, v); } catch (e) {}
-    if (tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) {
-      await new Promise(res => {
-        const to = setTimeout(res, 2000);
-        try { tg.CloudStorage.getItem("xo", (err, val) => { clearTimeout(to); try { if (!err && val) S = Object.assign(S, JSON.parse(val)); } catch (e) {} res(); }); } catch (e) { clearTimeout(to); res(); }
-      });
-    }
-  },
-  save() {
-    const s = JSON.stringify(S);
-    try { localStorage.setItem("xo", s); } catch (e) {}
-    try { if (tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) tg.CloudStorage.setItem("xo", s); } catch (e) {}
-  }
-};
-const save = () => store.save();
+const save = () => {}; // ma'lumotlar serverda saqlanadi
 
 /* ===== YORDAMCHILAR ===== */
 const $ = s => document.querySelector(s);
@@ -185,10 +170,10 @@ function scratch(d, at, fq) {
   const a = ac(); if (!a) return; const n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), dt = b.getChannelData(0);
   for (let i = 0; i < n; i++) dt[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = a.createBufferSource(); s.buffer = b; const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = fq || 2800; bp.Q.value = .8;
-  const g = a.createGain(); g.gain.value = .6; s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(a.currentTime + (at || 0));
+  const g = a.createGain(); g.gain.value = .3; s.connect(bp); bp.connect(g); g.connect(a.destination); s.start(a.currentTime + (at || 0));
 }
 const SND = {
-  click: () => tone(700, .06, "triangle", .15),
+  click: () => tone(700, .06, "triangle", .32),
   x: () => { scratch(.09, 0, 3200); scratch(.09, .11, 2600); },
   o: () => scratch(.3, 0, 2200),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .35, "sine", .22, i * .13)),
@@ -219,9 +204,9 @@ function startFX() {
 function stopFX() { cancelAnimationFrame(fxRaf); clearInterval(fxT); const c = $("#fx"); c.style.display = "none"; }
 
 /* ===== NAVIGATSIYA ===== */
-let cur = "", mm = 0, Y = {}, G = null, TM = [], cycle = 0;
+let cur = "", mm = 0, Y = {}, G = null, TM = [], cycle = 0, pollT = 0, OG = null, W = null, offset = 0;
 const later = (fn, ms) => { const id = setTimeout(fn, ms); TM.push(id); return id; };
-function stopTimers() { TM.forEach(clearTimeout); TM = []; clearInterval(cycle); }
+function stopTimers() { TM.forEach(clearTimeout); TM = []; clearInterval(cycle); clearInterval(pollT); OG = null; }
 function go(name, arg) {
   stopTimers(); clearTimeout(mm); stopFX(); stage.classList.remove("gray");
   cur = name; R[name](arg);
@@ -255,16 +240,19 @@ const R = {
     h += ico("star", 620, 960, 170) + `<div class="num" style="${P(620, 980, 170, 100)}${F(62)}">${S.points}</div>`;
     ui.innerHTML = h;
   },
-  wait(mode) {
+  wait(arg) {
+    const m = typeof arg === "string" ? {mode: arg} : arg;
+    W = {mode: m.mode, invite: m.invite || "", t0: Date.now(), busy: false, first: true};
     setBg("main");
     ui.innerHTML = `<div class="spin" style="${P(384, 500, 170, 170)}"></div>` +
       lbl(384, 720, 660, t("wait") + '<span class="dots"></span>', 68) + btn("home", 384, 900, 480, 120, t("main"));
-    /* HAQIQIY ONLAYN: shu yerda serverga "raqib qidir" so'rovi yuboriladi (til bo'yicha, 5 soniyadan keyin global). */
-    if (CONFIG.DEMO && mode === "random") mm = setTimeout(() => startGame(mode), 3500);
+    pollT = setInterval(waitTick, 1500); waitTick();
   },
   invite() {
-    pendingInvite = false;
-    ynScreen("main", t("invited"), "", () => startGame("contact"), () => go("main"));
+    const id = INVITE_ID; pendingInvite = false;
+    ynScreen("main", t("invited"), "",
+      async () => { const r = await api("invite_accept", {id}); if (r && r.game_id) startOnline(r.game_id, "contact"); else go("main"); },
+      () => { api("invite_decline", {id}); go("main"); });
   },
   shop() {
     setBg("shop");
@@ -289,20 +277,25 @@ const CX = [.208, .498, .790], CY = [.203, .489, .778], BW = 640, BH = 635;
 const winOf = b => { for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return {p: b[l[0]], line: l}; return null; };
 const pieceImg = p => `<img class="pc sm" src="${IC[p.toLowerCase()]}">`;
 
-function startGame(mode) {
-  clearTimeout(mm); stopTimers(); stopFX(); stage.classList.remove("gray");
-  cur = "game"; setBg("game");
-  G = {mode, board: Array(9).fill(""), my: "", opp: "", turn: "", over: false, phase: "duel", myNum: 1, opNum: 1, myStop: false, opStop: false, last: -1};
+function buildGameUI(emoji) {
+  setBg("game");
   let cells = "";
   for (let i = 0; i < 9; i++) cells += `<button class="cell" data-a="cell" data-i="${i}" style="left:calc(${CX[i % 3] * BW - 75}*var(--u));top:calc(${CY[Math.floor(i / 3)] * BH - 75}*var(--u));width:calc(150*var(--u));height:calc(150*var(--u))"></button>`;
   ui.innerHTML =
-    `<div class="av" style="${P(90, 95, 130, 130)}">🤖</div>` +
+    `<div class="av" style="${P(90, 95, 130, 130)}">${emoji || "🤖"}</div>` +
     `<div class="glass" style="${P(712, 70, 100, 100)}"></div><button class="x" data-a="exit" style="${P(712, 70, 90, 90)}">✕</button>` +
     `<div id="topc" class="cnt" style="${P(384, 97, 230, 95)}"></div>` +
     `<div id="botc" class="cnt ring" data-a="stop" style="${P(384, 1118, 210, 210)}"></div>` +
     `<div id="hint" class="lbl" style="${P(384, 985, 700, 60)}${F(42)}"></div>` +
     `<div id="board" style="${P(384, 600, BW, BH)}"><img class="grid" src="${IC.grid}">${cells}</div>` +
     `<div id="res" class="lbl" style="display:none"></div><div id="endui"></div>`;
+}
+/* Bot bilan o'yin (serversiz) */
+function startGame(mode) {
+  clearTimeout(mm); stopTimers(); stopFX(); stage.classList.remove("gray");
+  cur = "game";
+  G = {mode, board: Array(9).fill(""), my: "", opp: "", turn: "", over: false, phase: "duel", myNum: 1, opNum: 1, myStop: false, opStop: false, last: -1};
+  buildGameUI("🤖");
   startDuel();
 }
 function startDuel() {
@@ -393,6 +386,166 @@ function endUI() {
 }
 addEventListener("offline", () => { if (cur === "game" && G && !G.over) { const e = $("#endui"); if (e) e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); } });
 
+/* ===== ONLAYN O'YIN (server bilan) ===== */
+const API = "https://pfrasrcvqzdnywucbisl.supabase.co/functions/v1/api";
+async function api(action, data) {
+  try {
+    const r = await fetch(API, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(Object.assign({action, initData: (tg && tg.initData) || ""}, data || {}))
+    });
+    return await r.json();
+  } catch (e) { return null; }
+}
+const refreshMe = async () => { const r = await api("me"); if (r && r.player) Object.assign(S, r.player); };
+
+function leaveCleanup() {
+  if (cur === "wait" && W) {
+    if (W.mode === "random") api("cancel"); else if (W.invite) api("invite_decline", {id: W.invite});
+  } else if (OG && OG.g) {
+    if (OG.g.status === "duel" || OG.g.status === "play") api("quit", {game_id: OG.id});
+    else if (OG.g.status === "over" && OG.mode === "contact") api("again", {game_id: OG.id, yes: false});
+  }
+}
+async function waitTick() {
+  if (!W || W.busy || cur !== "wait") return;
+  const w = W;
+  if (Date.now() - w.t0 > (w.mode === "random" ? 30000 : 20000)) {
+    clearInterval(pollT); cur = "botq";
+    if (w.mode === "random") api("cancel"); else if (w.invite) api("invite_decline", {id: w.invite});
+    ynScreen("main", t("botq"), "", () => startGame("bot"), () => go("main"));
+    return;
+  }
+  w.busy = true; let r;
+  if (w.mode === "random") { r = await api("find", {fresh: w.first, global: Date.now() - w.t0 > 5000}); w.first = false; }
+  else r = await api("invite_status", {id: w.invite});
+  w.busy = false;
+  if (cur !== "wait" || W !== w || !r) return;
+  if (r.game_id) startOnline(r.game_id, w.mode);
+  else if (r.gone) go("main");
+}
+
+async function startOnline(gid, mode) {
+  stopTimers(); clearTimeout(mm); stopFX(); stage.classList.remove("gray");
+  cur = "game";
+  OG = {id: gid, mode, g: null, round: 0, over: false, phase: "duel", boardPrev: ".........", cnt: 0, busy: false, fails: 0, endReady: false, endKey: "", turnKey: ""};
+  buildGameUI("👤");
+  await refresh();
+  if (OG && OG.id === gid) pollT = setInterval(refresh, 900);
+}
+async function refresh() {
+  if (!OG || OG.busy) return;
+  const o = OG; o.busy = true;
+  const r = await api("state", {game_id: o.id});
+  if (OG !== o) return;
+  o.busy = false;
+  if (!r) { o.fails++; if (o.fails >= 5 && !o.over && !o.offlineShown) { o.offlineShown = true; $("#endui").innerHTML = btn("home", 384, 1090, 480, 115, t("main")); } return; }
+  o.fails = 0;
+  if (r.error === "nogame") { go("main"); return; }
+  if (r.game) applyState(r);
+}
+function ringMode() {
+  const botc = $("#botc"); botc.style.display = ""; botc.className = "cnt ring"; botc.setAttribute("data-a", "stop"); botc.style.cssText = P(384, 1118, 210, 210);
+  $("#topc").className = "cnt"; $("#topc").innerHTML = ""; $("#botc").innerHTML = "";
+}
+function startOnlineCycle() {
+  clearInterval(cycle);
+  cycle = setInterval(() => {
+    const g = OG && OG.g; if (!g || g.status !== "duel") return;
+    const el = Math.max(0, Date.now() + offset - g.duel_start), n = Math.floor(el / 100);
+    $("#botc").textContent = g.my_stop != null ? g.my_stop : n % 10 + 1;
+    $("#topc").textContent = g.opp_stop != null ? g.opp_stop : g.opp_stopped ? "✓" : (n * 3 + 5) % 10 + 1;
+  }, 100);
+}
+function resetRound() {
+  OG.over = false; OG.phase = "duel"; OG.boardPrev = "........."; OG.cnt = 0; OG.turnKey = ""; OG.endReady = false; OG.endKey = "";
+  stage.classList.remove("gray"); stopFX();
+  document.querySelectorAll(".cell").forEach(c => c.innerHTML = "");
+  const sv = document.querySelector("#board .wl"); if (sv) sv.remove();
+  $("#res").style.display = "none"; $("#endui").innerHTML = "";
+  ringMode(); $("#hint").textContent = t("tap"); startOnlineCycle();
+}
+function syncBoard(b) {
+  const cells = document.querySelectorAll(".cell"); let added = "";
+  for (let i = 0; i < 9; i++) {
+    if (b[i] !== "." && OG.boardPrev[i] === ".") { cells[i].innerHTML = `<img class="pc pop" src="${IC[b[i].toLowerCase()]}">`; added = b[i]; }
+  }
+  if (added) SND[added === "X" ? "x" : "o"]();
+  OG.boardPrev = b;
+}
+function playUI(g) {
+  if (OG.phase === "duel") {
+    OG.phase = "play"; clearInterval(cycle);
+    const botc = $("#botc"); botc.className = "cnt"; botc.removeAttribute("data-a"); botc.style.cssText = P(384, 1118, 230, 95);
+  }
+  const k = g.my_mark + g.my_turn;
+  if (k !== OG.turnKey) {
+    OG.turnKey = k; const me = g.my_mark, op = me === "X" ? "O" : "X";
+    $("#topc").innerHTML = pieceImg(op); $("#botc").innerHTML = pieceImg(me);
+    $("#topc").classList.toggle("glow", !g.my_turn); $("#botc").classList.toggle("glow", g.my_turn);
+    $("#hint").textContent = g.my_turn ? t("mine") : t("theirs");
+  }
+}
+function handleOver(g) {
+  OG.over = true; OG.phase = "over"; clearInterval(cycle); hideTurn();
+  if (g.win_line) $("#board").insertAdjacentHTML("beforeend", lineSvg(g.win_line));
+  if (g.winner === "me") { SND.win(); startFX(); res(t("win"), 230, 84); refreshMe(); }
+  else if (g.winner === "opp") { SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); }
+  else { SND.draw(); res(t("draw"), 560, 110); }
+  later(() => { if (OG && OG.over) { OG.endReady = true; OG.endKey = "" + OG.g.again_me; renderEnd(); } }, 1200);
+}
+function renderEnd() {
+  if (!OG || !OG.over || !OG.g) return;
+  const g = OG.g, e = $("#endui"); if (!e) return;
+  if (OG.mode === "random") { e.innerHTML = btn("home", 384, 1090, 480, 115, t("main")); return; }
+  if (g.again_me) { e.innerHTML = lbl(384, 985, 640, t("wait") + '<span class="dots"></span>', 52) + btn("home", 384, 1095, 480, 110, t("main")); return; }
+  Y = {
+    yes: async () => { if (!OG) return; const r = await api("again", {game_id: OG.id, yes: true}); if (OG && r && r.game) applyState(r); },
+    no: () => { if (!OG) return; api("again", {game_id: OG.id, yes: false}); go("main"); }
+  };
+  e.innerHTML = lbl(384, 975, 520, t("game"), 52) + btn("yes", 234, 1095, 270, 110, t("yes")) + btn("no", 534, 1095, 270, 110, t("no"));
+}
+function applyState(d) {
+  if (!OG || !d.game) return;
+  const g = d.game;
+  if (d.now) offset = d.now - Date.now();
+  const cnt = (g.board.match(/[XO]/g) || []).length;
+  if (g.round === OG.round && cnt < OG.cnt) return;
+  if (d.opp && !OG.oppSet) {
+    OG.oppSet = true; const a = document.querySelector(".av");
+    if (a) a.innerHTML = d.opp.photo_url
+      ? `<img src="${d.opp.photo_url}" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(document.createTextNode('👤'))">` : "👤";
+  }
+  OG.g = g;
+  if (g.status === "closed") { go("main"); return; }
+  if (g.round !== OG.round) { OG.round = g.round; resetRound(); }
+  OG.cnt = cnt;
+  if (OG.offlineShown && !OG.over) { OG.offlineShown = false; $("#endui").innerHTML = ""; }
+  if (g.status !== "duel") syncBoard(g.board);
+  if (g.status === "play") playUI(g);
+  if (g.status === "over" && !OG.over) handleOver(g);
+  if (OG.over && OG.endReady) { const k = "" + g.again_me; if (k !== OG.endKey) { OG.endKey = k; renderEnd(); } }
+}
+async function onlineStop() {
+  if (!OG || !OG.g || OG.g.status !== "duel" || OG.g.my_stop != null || OG.stopping) return;
+  OG.stopping = true; SND.click();
+  const o = OG, r = await api("stop", {game_id: o.id});
+  if (OG === o) { o.stopping = false; if (r && r.game) applyState(r); }
+}
+async function onlineMove(i) {
+  if (!OG || OG.moving || !OG.g || OG.g.status !== "play" || !OG.g.my_turn || OG.g.board[i] !== ".") return;
+  const o = OG; o.moving = true;
+  const r = await api("move", {game_id: o.id, cell: i});
+  if (OG === o) { o.moving = false; if (r && r.game) applyState(r); }
+}
+async function onlineExit() {
+  if (!OG) return;
+  if (OG.g && OG.g.status === "over") { leaveCleanup(); go("main"); return; }
+  const o = OG, r = await api("quit", {game_id: o.id});
+  if (!r) { go("main"); return; }
+  if (OG === o) await refresh();
+}
+
 /* ===== SKIN ===== */
 function applySkin() {
   const p = SKINS.find(s => s.id === S.ep), b = SKINS.find(s => s.id === S.eb), r = document.documentElement.style;
@@ -400,33 +553,42 @@ function applySkin() {
 }
 function skinTap(id) {
   const s = SKINS.find(k => k.id === id);
-  if (S.owned.includes(id)) return ynScreen("shop", t("place"), skinName(s), () => { if (s.t === "piece") S.ep = id; else S.eb = id; applySkin(); save(); go("shop"); }, () => go("shop"));
-  if (s.stars) return okScreen("shop", t("soon") + " ⭐ " + s.stars, () => go("shop"));  /* Telegram Stars to'lovi server talab qiladi */
+  if (S.owned.includes(id)) return ynScreen("shop", t("place"), skinName(s), async () => {
+    const r = await api("equip", {id}); if (r && r.player) { Object.assign(S, r.player); applySkin(); } go("shop");
+  }, () => go("shop"));
+  if (s.stars) return okScreen("shop", t("soon") + " ⭐ " + s.stars, () => go("shop"));  /* Telegram Stars to'lovi keyingi bosqichda */
   if (S.points < s.price) return okScreen("shop", t("nopts"), () => go("shop"));
-  ynScreen("shop", t("exch") + " (" + s.price + ")", skinName(s), () => { S.points -= s.price; S.owned.push(id); save(); go("shop"); }, () => go("shop"));
+  ynScreen("shop", t("exch") + " (" + s.price + ")", skinName(s), async () => {
+    const r = await api("buy", {id});
+    if (r && r.player) Object.assign(S, r.player);
+    else if (r && r.error === "points") return okScreen("shop", t("nopts"), () => go("shop"));
+    go("shop");
+  }, () => go("shop"));
 }
 
 /* ===== TUGMALAR ===== */
 const act = {
-  setlang: d => { S.lang = d.l; document.documentElement.lang = d.l; save(); go(pendingInvite ? "invite" : "main"); },
+  setlang: d => { S.lang = d.l; document.documentElement.lang = d.l; api("setlang", {lang: d.l}); go(pendingInvite ? "invite" : "main"); },
   chlang: () => go("lang"),
   menu: () => go("main", cur === "main" && !ui.querySelector('[data-a="contact"]')),
   stranger: () => go("wait", "random"),
   bot: () => startGame("bot"),
-  contact: () => {
-    const link = CONFIG.BOT_LINK + "?startapp=inv_" + uid;
+  contact: async () => {
+    const r = await api("invite_create");
+    if (!r || !r.id) { try { tg.showAlert("Error"); } catch (e) {} return; }
+    const link = CONFIG.BOT_LINK + "?startapp=inv_" + r.id;
     const url = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(t("invited"));
     if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
-    go("wait", "contact");
+    go("wait", {mode: "contact", invite: r.id});
   },
-  home: () => go("main"),
+  home: () => { leaveCleanup(); go("main"); },
   shop: () => go("shop"),
   skin: d => skinTap(d.id),
   yes: () => Y.yes && Y.yes(),
   no: () => Y.no && Y.no(),
-  stop: () => stopMine(),
-  cell: d => cellClick(+d.i),
-  exit: () => quitGame()
+  stop: () => OG ? onlineStop() : stopMine(),
+  cell: d => OG ? onlineMove(+d.i) : cellClick(+d.i),
+  exit: () => OG ? onlineExit() : quitGame()
 };
 ui.addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (!b || !act[b.dataset.a]) return;
@@ -441,7 +603,13 @@ ui.addEventListener("click", e => {
     $("#loader").innerHTML = `<div style="text-align:center;padding:28px;line-height:1.5;font-size:22px">Bu o‘yin faqat Telegram ichida ishlaydi.<br>This game works only inside Telegram.<br>Эта игра работает только в Telegram.<br><br><a href="${CONFIG.BOT_LINK}" style="display:inline-block;background:#f26b1d;color:#fff;padding:14px 28px;border-radius:30px;text-decoration:none;font-weight:900">Telegram</a></div>`;
     return;
   }
-  await Promise.all([loadAssets(), store.load()]);
+  await loadAssets();
+  const r = await api("me");
+  if (!r || !r.player) {
+    $("#loader").innerHTML = `<div style="text-align:center;padding:28px;font-size:22px" onclick="location.reload()">⚠️ Connection error<br><br><span style="display:inline-block;background:#f26b1d;padding:12px 26px;border-radius:30px;font-weight:900">Retry</span></div>`;
+    return;
+  }
+  Object.assign(S, r.player);
   applySkin(); $("#loader").remove();
   if (S.lang) document.documentElement.lang = S.lang;
   if (!S.lang) go("lang"); else if (pendingInvite) go("invite"); else go("main");
