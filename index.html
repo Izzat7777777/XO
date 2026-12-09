@@ -71,7 +71,7 @@ const CONFIG = {
   ADSGRAM_BLOCK: "int-64490",   // Adsgram kabinetidagi Interstitial blok ID ("int-12345"). Bo'sh bo'lsa reklama ko'rsatilmaydi
   ADSGRAM_DEBUG: true, // sinov rejimi. Haqiqiy chiqarishda false qiling
   AD_EVERY_GAMES: 3,   // har nechta o'yindan keyin reklama
-  AD_MIN_GAP_MS: 120000, // reklamalar orasidagi eng kam vaqt (2 daqiqa)
+  AD_MIN_GAP_MS: 0,    // reklamalar orasidagi eng kam vaqt (0 = faqat partiyalar soniga qarab)
   TELEGRAM_ONLY: true,                          // true: o'yin faqat Telegram ichida ochiladi
   BOT_LINK: "https://t.me/XO_Duel_bot/play" // BotFather'dagi bot va Mini App nomi bilan almashtiring
 };
@@ -203,20 +203,26 @@ function stopTimers() { TM.forEach(clearTimeout); TM = []; clearInterval(cycle);
 /* ===== REKLAMA (Adsgram, to'liq ekranli Interstitial) ===== */
 const ADS = {ctrl: null, games: 0, last: 0};
 function initAds() {
-  if (!CONFIG.ADSGRAM_BLOCK || !window.Adsgram) return;
+  if (!CONFIG.ADSGRAM_BLOCK) return;
+  if (!window.Adsgram) { adNote("SDK yuklanmadi"); return; }
   try { ADS.ctrl = window.Adsgram.init({blockId: CONFIG.ADSGRAM_BLOCK, debug: CONFIG.ADSGRAM_DEBUG}); } catch (e) { ADS.ctrl = null; }
 }
-/* O'yindan asosiy oynaga qaytilganda: har N-o'yindan keyin va oxirgi reklamadan 2 daqiqa o'tgan bo'lsa */
-async function maybeShowAd() {
+/* O'yin tugaganda sanaladi; reklama keyingi tabiiy pauzada (asosiy oynaga qaytganda yoki "Ha" bilan qayta o'ynashda) ko'rsatiladi */
+function adGameDone() {
   ADS.games++;
-  if (!ADS.ctrl || ADS.games % CONFIG.AD_EVERY_GAMES !== 0 || Date.now() - ADS.last < CONFIG.AD_MIN_GAP_MS) return;
-  ADS.last = Date.now();
-  try { await ADS.ctrl.show(); } catch (e) { /* reklama topilmasa yoki xato bo'lsa o'yin davom etadi */ }
+  if (ADS.games >= CONFIG.AD_EVERY_GAMES && !ADS.timer) ADS.timer = setTimeout(() => { ADS.timer = 0; maybeShowAd(); }, 1500);
+}
+function adNote(msg) { if (CONFIG.ADSGRAM_DEBUG) { try { tg.showAlert("Adsgram: " + msg); } catch (e) {} } }
+async function maybeShowAd() {
+  if (ADS.games < CONFIG.AD_EVERY_GAMES || Date.now() - ADS.last < CONFIG.AD_MIN_GAP_MS) return;
+  if (!ADS.ctrl) { adNote("SDK yuklanmadi yoki blok ID yo'q"); return; }
+  ADS.games = 0; ADS.last = Date.now();
+  try { await ADS.ctrl.show(); }
+  catch (e) { adNote((e && (e.description || e.state)) || "reklama ko'rsatilmadi"); /* o'yin davom etadi */ }
 }
 function go(name, arg) {
   stopTimers(); clearTimeout(mm); stopFX(); stage.classList.remove("gray");
-  const was = cur; cur = name; R[name](arg);
-  if (name === "main" && was === "game") maybeShowAd();
+  cur = name; R[name](arg);
 }
 function ynScreen(bgk, title, sub, yes, no) {
   setBg(bgk); Y = {yes, no};
@@ -359,17 +365,22 @@ function lineSvg(l) {
 }
 function res(text, y, fs) { const r = $("#res"); r.style.cssText = P(384, y, 720, fs * 1.4) + F(fs); r.innerHTML = text; }
 function hideTurn() { $("#hint").textContent = ""; $("#botc").style.display = "none"; $("#topc").classList.remove("glow"); }
+/* Bot bilan g'alaba: ball serverda yoziladi (8 soniyada ko'pi bilan bitta) */
+function botWin() {
+  S.points++;
+  api("bot_win").then(r => { if (r && r.player) Object.assign(S, r.player); else S.points--; });
+}
 function finish(w) {
-  G.over = true; stopTimers(); $("#board").insertAdjacentHTML("beforeend", lineSvg(w.line)); hideTurn();
-  if (w.p === G.my) { if (G.mode !== "bot") { S.points++; save(); } SND.win(); startFX(); res(t("win"), 230, 84); }
+  adGameDone(); G.over = true; stopTimers(); $("#board").insertAdjacentHTML("beforeend", lineSvg(w.line)); hideTurn();
+  if (w.p === G.my) { if (G.mode === "bot") botWin(); SND.win(); startFX(); res(t("win"), 230, 84); }
   else { SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); }
   later(endUI, 1300);
 }
-function drawGame() { G.over = true; stopTimers(); hideTurn(); SND.draw(); res(t("draw"), 560, 110); later(endUI, 1000); }
+function drawGame() { adGameDone(); G.over = true; stopTimers(); hideTurn(); SND.draw(); res(t("draw"), 560, 110); later(endUI, 1000); }
 function quitGame() {
   if (!G) return go("main");
   if (G.over) return go("main");
-  G.over = true; stopTimers(); hideTurn(); SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); endUI();
+  adGameDone(); G.over = true; stopTimers(); hideTurn(); SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); endUI();
 }
 function endUI() {
   const e = $("#endui"); if (!e) return;
@@ -480,7 +491,7 @@ function playUI(g) {
   }
 }
 function handleOver(g) {
-  OG.over = true; OG.phase = "over"; clearInterval(cycle); hideTurn();
+  adGameDone(); OG.over = true; OG.phase = "over"; clearInterval(cycle); hideTurn();
   if (g.win_line) $("#board").insertAdjacentHTML("beforeend", lineSvg(g.win_line));
   if (g.winner === "me") { SND.win(); startFX(); res(t("win"), 230, 84); refreshMe(); }
   else if (g.winner === "opp") { SND.lose(); stage.classList.add("gray"); res(t("lose"), 230, 84); }
