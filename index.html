@@ -372,7 +372,7 @@ function botWin() {
   api("bot_win").then(r => {
     if (r && r.player) Object.assign(S, r.player); else S.points = before;
     if (CONFIG.ADSGRAM_DEBUG && S.points <= before) {
-      const why = !r ? "server javob bermadi (tarmoq yoki funksiya xatosi)" : r.error ? "server xatosi: " + r.error + " (funksiya yangilanmagan bo'lishi mumkin)" : "ball berilmadi (8 soniyadan tez g'alaba yoki SQL funksiyasi yo'q)";
+      const why = !r ? "server javob bermadi (tarmoq yoki funksiya xatosi)" : r.error ? "server xatosi: " + r.error + " (funksiya yangilanmagan bo'lishi mumkin)" : "ball berilmadi (SQL funksiyasi add_point yo'q bo'lishi mumkin)";
       try { tg.showAlert("Bot balli: " + why); } catch (e) {}
     }
   });
