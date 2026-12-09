@@ -72,7 +72,7 @@ const CONFIG = {
 };
 const IMG = {
   lang: "1796559397431.jpg", main: "1796559456217.jpg", icons: "1796559459626.png",
-  game: "1796560038603.jpg", grid: "1796560091827.png", xo: "1796560095307.png", shop: "1796560127828.jpg"
+  game: "1796560038603.jpg", grid: "1796560091827.png", xo: "1796560095307.png"
 };
 
 /* ===== TELEGRAM ===== */
@@ -111,93 +111,6 @@ const BOT = {en:"With a bot",ru:"С ботом",es:"Con un bot",pt:"Com um bot",
 const BOTQ = {en:"Continue with a bot?",ru:"Продолжить с ботом?",es:"¿Continuar con un bot?",pt:"Continuar com um bot?",ar:"هل تريد المتابعة مع البوت؟",hi:"क्या बॉट के साथ जारी रखें?",id:"Lanjut dengan bot?",zh:"与机器人继续？",fr:"Continuer avec un bot ?",de:"Mit einem Bot weiterspielen?",tr:"Botla devam edilsin mi?",ja:"ボットと続けますか？",fil:"Magpatuloy kasama ang bot?",uz:"Bot bilan davom ettirasizmi?",ms:"Teruskan dengan bot?"};
 const t = k => k === "botq" ? (BOTQ[S.lang] || BOTQ.en) : k === "bot" ? (BOT[S.lang] || BOT.en) : (T[S.lang] || T.en)[K.indexOf(k)];
 
-/* ===== SKINLAR ===== */
-const SKINS = [
-  {id:"p0",price:0,n:{en:"Classic",ru:"Классика",uz:"Klassik"}},
-  {id:"p1",price:3,n:{en:"Space",ru:"Космос",uz:"Kosmos"}}
-];
-/* Har bir skin: 4 ta fon, shakllar va to'r turi. Yangi skin shu yerga qo'shiladi. */
-const SK = {
-  p0: {bg: {lang: IMG.lang, main: IMG.main, game: IMG.game, shop: IMG.shop}, grid: "img",
-       fill: "linear-gradient(90deg,#2ab3b1,#f8a64e)", body: "linear-gradient(180deg,#19a8b3,#53d3c0 45%,#f7b05a 80%,#f68a47)"},
-  p1: {bg: {lang: "kosmos_til.jpg", main: "kosmos_asosiy.jpg", game: "kosmos_oyin.jpg", shop: "kosmos_asosiy.jpg"}, grid: "css",
-       fill: "linear-gradient(90deg,#1a1450,#0e0b30)", body: "linear-gradient(180deg,#1a1450,#0e0b30)"}
-};
-const PV = {};
-let IC0 = {};
-
-/* Oq fonli rasmdan X va O ni ajratib oladi (tashqi oq fon va O ichidagi oq teshik shaffof bo'ladi) */
-function keyImage(W, H, px) {
-  const N = W * H, cand = new Uint8Array(N), bg = new Uint8Array(N), seen = new Uint8Array(N);
-  for (let i = 0; i < N; i++) { const o = i * 4; cand[i] = (px[o + 3] < 16 || (px[o] >= 222 && px[o + 1] >= 222 && px[o + 2] >= 222)) ? 1 : 0; }
-  const stack = new Int32Array(N), list = new Int32Array(N), lim = Math.max(2500, N * .002);
-  for (let s0 = 0; s0 < N; s0++) {
-    if (!cand[s0] || seen[s0]) continue;
-    let sp = 0, len = 0, border = false; stack[sp++] = s0; seen[s0] = 1;
-    while (sp) {
-      const p = stack[--sp]; list[len++] = p;
-      const cx = p % W, cy = (p - cx) / W;
-      if (cx === 0 || cy === 0 || cx === W - 1 || cy === H - 1) border = true;
-      if (cx > 0 && cand[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
-      if (cx < W - 1 && cand[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
-      if (cy > 0 && cand[p - W] && !seen[p - W]) { seen[p - W] = 1; stack[sp++] = p - W; }
-      if (cy < H - 1 && cand[p + W] && !seen[p + W]) { seen[p + W] = 1; stack[sp++] = p + W; }
-    }
-    if (border || len > lim) for (let k = 0; k < len; k++) bg[list[k]] = 1;
-  }
-  const colHas = new Uint8Array(W);
-  for (let i = 0; i < N; i++) {
-    const o = i * 4;
-    if (bg[i]) { px[o + 3] = 0; continue; }
-    const xx = i % W, yy = (i - xx) / W;
-    const edge = (xx > 0 && bg[i - 1]) || (xx < W - 1 && bg[i + 1]) || (yy > 0 && bg[i - W]) || (yy < H - 1 && bg[i + W]);
-    px[o + 3] = edge ? 150 : 255; colHas[xx] = 1;
-  }
-  const segs = []; let st = -1, gap = 0;
-  for (let xx = 0; xx <= W; xx++) {
-    const h = xx < W && colHas[xx];
-    if (h) { if (st < 0) st = xx; gap = 0; }
-    else if (st >= 0) { gap++; if (gap > 12 || xx === W) { segs.push([st, xx - gap]); st = -1; gap = 0; } }
-  }
-  const big = segs.filter(g => g[1] - g[0] > W * .05);
-  return big.length >= 2 ? [big[0], big[big.length - 1]] : null;
-}
-async function xoFromImage(srcs) {
-  let img = null;
-  for (const src of srcs) { img = await loadImg(src); if (img) break; }
-  if (!img) return null;
-  try {
-    const W = img.naturalWidth, H = img.naturalHeight;
-    const c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(img, 0, 0);
-    const id = g.getImageData(0, 0, W, H), px = id.data;
-    const segs = keyImage(W, H, px); if (!segs) return null;
-    g.putImageData(id, 0, 0);
-    const cropSeg = seg => {
-      let y0 = H, y1 = 0;
-      for (let yy = 0; yy < H; yy++) for (let xx = seg[0]; xx <= seg[1]; xx++) if (px[(yy * W + xx) * 4 + 3] > 0) { if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; break; }
-      const pad = 4, cw = seg[1] - seg[0] + 1 + pad * 2, ch = y1 - y0 + 1 + pad * 2, t = document.createElement("canvas");
-      t.width = cw; t.height = ch;
-      t.getContext("2d").drawImage(c, seg[0] - pad, y0 - pad, cw, ch, 0, 0, cw, ch);
-      return t.toDataURL("image/png");
-    };
-    return {x: cropSeg(segs[0]), o: cropSeg(segs[1])};
-  } catch (e) { return null; }
-}
-async function buildSkinAssets() {
-  IC0 = {x: IC.x, o: IC.o, grid: IC.grid};
-  PV.p0 = {x: IC0.x, o: IC0.o};
-  const k = await xoFromImage(["kosmos_xo.png", "kosmos_xo.jpg"]);
-  PV.p1 = k || PV.p0;
-}
-/* Kosmos to'ri kodda chiziladi: kataklar aniq teng */
-function cssGridSVG() {
-  const xs = [(CX[0] + CX[1]) / 2 * BW, (CX[1] + CX[2]) / 2 * BW], ys = [(CY[0] + CY[1]) / 2 * BH, (CY[1] + CY[2]) / 2 * BH];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BW} ${BH}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e2ff"/><stop offset="1" stop-color="#7b4ae8"/></linearGradient><filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="26" y="26" width="${BW - 52}" height="${BH - 52}" rx="46" fill="#120c40" fill-opacity=".38"/><rect x="26" y="26" width="${BW - 52}" height="${BH - 52}" rx="46" fill="none" stroke="url(#g)" stroke-width="18"/><g stroke="#62f2ff" stroke-width="10" stroke-linecap="round" filter="url(#f)"><path d="M${xs[0]} 50V${BH - 50}M${xs[1]} 50V${BH - 50}M50 ${ys[0]}H${BW - 50}M50 ${ys[1]}H${BW - 50}"/></g></svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-}
-const skinName = s => s.n[S.lang] || s.n.en;
-
 /* ===== SAQLASH (Telegram CloudStorage + localStorage) ===== */
 let S = {lang:null, points:0, owned:["p0","b0"], ep:"p0", eb:"b0"};
 const save = () => {}; // ma'lumotlar serverda saqlanadi
@@ -225,9 +138,9 @@ async function loadAssets() {
   IC.star = crop(ic, [715, 235, 295, 285]); IC.play = crop(ic, [1030, 225, 325, 320]);
   IC.grid = crop(gr, [405, 85, 600, 595]);
   IC.x = crop(xo, [165, 150, 435, 470]); IC.o = crop(xo, [785, 150, 475, 470]);
-  [IMG.lang, IMG.main, IMG.game, IMG.shop].forEach(s => { const i = new Image(); i.src = s; });
+  [IMG.lang, IMG.main, IMG.game].forEach(s => { const i = new Image(); i.src = s; });
 }
-const setBg = k => { const sk = SK[S.ep] || SK.p0; bgEl.style.background = `url(${sk.bg[k]}) top center/100% auto no-repeat,${sk.fill}`; };
+const setBg = k => { bgEl.style.background = `url(${IMG[k]}) top center/100% auto no-repeat,linear-gradient(90deg,#2ab3b1,#f8a64e)`; };
 const btn = (a, x, y, w, h, txt) => `<button class="btn" data-a="${a}" style="${P(x, y, w, h)}${F(h * .4)}">${txt}</button>`;
 const lbl = (x, y, w, txt, fs, a) => `<div class="lbl${a ? " click" : ""}" ${a ? `data-a="${a}"` : ""} style="${P(x, y, w, fs * 1.4)}${F(fs)}">${txt}</div>`;
 const ico = (k, x, y, s, a) => `<img class="ico" src="${IC[k]}" ${a ? `data-a="${a}"` : ""} style="${P(x, y, s, s)}">`;
@@ -311,7 +224,6 @@ const R = {
     let h = `<div class="glass" style="${P(690, 90, 124, 124)}"></div>` + ico("globe", 690, 90, 100, "chlang");
     if (!menu) h += ico("play", 384, 560, 300, "menu") + lbl(384, 770, 560, t("play"), 78, "menu");
     else h += ico("play", 384, 400, 180, "menu") + btn("contact", 384, 570, 480, 100, t("contact")) + btn("stranger", 384, 690, 480, 100, t("stranger")) + btn("bot", 384, 810, 480, 100, t("bot"));
-    h += ico("bag", 150, 960, 170, "shop") + lbl(150, 1075, 280, t("shop"), 44, "shop");
     h += ico("star", 620, 960, 170) + `<div class="num" style="${P(620, 980, 170, 100)}${F(62)}">${S.points}</div>`;
     ui.innerHTML = h;
   },
@@ -328,17 +240,6 @@ const R = {
     ynScreen("main", t("invited"), "",
       async () => { const r = await api("invite_accept", {id}); if (r && r.game_id) startOnline(r.game_id, "contact"); else go("main"); },
       () => { api("invite_decline", {id}); go("main"); });
-  },
-  shop() {
-    setBg("shop");
-    const rows = SKINS.map(s => {
-      const own = S.owned.includes(s.id), eq = S.ep === s.id, pvw = PV[s.id] || PV.p0;
-      const pr = own ? (eq ? "✅" : "✔") : s.stars ? `⭐ ${s.stars}` : `<img src="${IC.star}">${s.price}`;
-      return `<div class="row" data-a="skin" data-id="${s.id}"><span class="pv"><img src="${pvw.x}"><img src="${pvw.o}"></span><span class="nm">${skinName(s)}</span><span class="pr">${pr}</span></div>`;
-    }).join("");
-    ui.innerHTML = lbl(384, 215, 480, t("shop"), 56) +
-      `<div class="glass" style="${P(705, 75, 100, 100)}"></div><button class="x" data-a="home" style="${P(705, 75, 90, 90)}">✕</button>` +
-      `<div class="list" style="${P(384, 640, 540, 740)}">${rows}</div>`;
   },
   game() {}
 };
@@ -619,31 +520,6 @@ async function onlineExit() {
   if (OG === o) await refresh();
 }
 
-/* ===== SKIN ===== */
-function applySkin() {
-  const id = SK[S.ep] ? S.ep : "p0", sk = SK[id];
-  IC.x = (PV[id] || PV.p0).x; IC.o = (PV[id] || PV.p0).o;
-  if (sk.grid === "css") { CX = [.2, .5, .8]; CY = [.2, .5, .8]; IC.grid = cssGridSVG(); }
-  else { CX = [.208, .498, .790]; CY = [.203, .489, .778]; IC.grid = IC0.grid; }
-  document.body.style.background = sk.body;
-  document.documentElement.style.setProperty("--fill", sk.fill);
-  Object.values(sk.bg).forEach(f => { const i = new Image(); i.src = f; });
-}
-function skinTap(id) {
-  const s = SKINS.find(k => k.id === id);
-  if (S.owned.includes(id)) return ynScreen("shop", t("place"), skinName(s), async () => {
-    const r = await api("equip", {id}); if (r && r.player) { Object.assign(S, r.player); applySkin(); } go("shop");
-  }, () => go("shop"));
-  if (s.stars) return okScreen("shop", t("soon") + " ⭐ " + s.stars, () => go("shop"));  /* Telegram Stars to'lovi keyingi bosqichda */
-  if (S.points < s.price) return okScreen("shop", t("nopts"), () => go("shop"));
-  ynScreen("shop", t("exch") + " (" + s.price + ")", skinName(s), async () => {
-    const r = await api("buy", {id});
-    if (r && r.player) Object.assign(S, r.player);
-    else if (r && r.error === "points") return okScreen("shop", t("nopts"), () => go("shop"));
-    go("shop");
-  }, () => go("shop"));
-}
-
 /* ===== TUGMALAR ===== */
 const act = {
   setlang: d => { S.lang = d.l; document.documentElement.lang = d.l; api("setlang", {lang: d.l}); go(pendingInvite ? "invite" : "main"); },
@@ -660,8 +536,6 @@ const act = {
     go("wait", {mode: "contact", invite: r.id});
   },
   home: () => { leaveCleanup(); go("main"); },
-  shop: () => go("shop"),
-  skin: d => skinTap(d.id),
   yes: () => Y.yes && Y.yes(),
   no: () => Y.no && Y.no(),
   stop: () => OG ? onlineStop() : stopMine(),
@@ -682,14 +556,13 @@ ui.addEventListener("click", e => {
     return;
   }
   await loadAssets();
-  await buildSkinAssets();
   const r = await api("me");
   if (!r || !r.player) {
     $("#loader").innerHTML = `<div style="text-align:center;padding:28px;font-size:22px" onclick="location.reload()">⚠️ Connection error<br><br><span style="display:inline-block;background:#f26b1d;padding:12px 26px;border-radius:30px;font-weight:900">Retry</span></div>`;
     return;
   }
   Object.assign(S, r.player);
-  applySkin(); $("#loader").remove();
+  $("#loader").remove();
   if (S.lang) document.documentElement.lang = S.lang;
   if (!S.lang) go("lang"); else if (pendingInvite) go("invite"); else go("main");
 })();
