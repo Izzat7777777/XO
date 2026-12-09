@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>XO</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <style>
 :root{--u:.5px;--ph:0deg;--bh:0deg}
 *{box-sizing:border-box}
@@ -61,12 +62,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg
 <body>
 <div id="stage"><div id="bg"></div><div id="ui"></div></div>
 <canvas id="fx"></canvas>
-<div id="ad">Ad · Adsgram</div>
+<div id="ad"></div>
 <div id="loader">…</div>
 
 <script>
 /* ===== SOZLAMALAR ===== */
 const CONFIG = {
+  ADSGRAM_BLOCK: "int-64490",   // Adsgram kabinetidagi Interstitial blok ID ("int-12345"). Bo'sh bo'lsa reklama ko'rsatilmaydi
+  ADSGRAM_DEBUG: true, // sinov rejimi. Haqiqiy chiqarishda false qiling
+  AD_EVERY_GAMES: 3,   // har nechta o'yindan keyin reklama
+  AD_MIN_GAP_MS: 120000, // reklamalar orasidagi eng kam vaqt (2 daqiqa)
   TELEGRAM_ONLY: true,                          // true: o'yin faqat Telegram ichida ochiladi
   BOT_LINK: "https://t.me/XO_Duel_bot/play" // BotFather'dagi bot va Mini App nomi bilan almashtiring
 };
@@ -195,9 +200,23 @@ function stopFX() { cancelAnimationFrame(fxRaf); clearInterval(fxT); const c = $
 let cur = "", mm = 0, Y = {}, G = null, TM = [], cycle = 0, pollT = 0, OG = null, W = null, offset = 0;
 const later = (fn, ms) => { const id = setTimeout(fn, ms); TM.push(id); return id; };
 function stopTimers() { TM.forEach(clearTimeout); TM = []; clearInterval(cycle); clearInterval(pollT); OG = null; }
+/* ===== REKLAMA (Adsgram, to'liq ekranli Interstitial) ===== */
+const ADS = {ctrl: null, games: 0, last: 0};
+function initAds() {
+  if (!CONFIG.ADSGRAM_BLOCK || !window.Adsgram) return;
+  try { ADS.ctrl = window.Adsgram.init({blockId: CONFIG.ADSGRAM_BLOCK, debug: CONFIG.ADSGRAM_DEBUG}); } catch (e) { ADS.ctrl = null; }
+}
+/* O'yindan asosiy oynaga qaytilganda: har N-o'yindan keyin va oxirgi reklamadan 2 daqiqa o'tgan bo'lsa */
+async function maybeShowAd() {
+  ADS.games++;
+  if (!ADS.ctrl || ADS.games % CONFIG.AD_EVERY_GAMES !== 0 || Date.now() - ADS.last < CONFIG.AD_MIN_GAP_MS) return;
+  ADS.last = Date.now();
+  try { await ADS.ctrl.show(); } catch (e) { /* reklama topilmasa yoki xato bo'lsa o'yin davom etadi */ }
+}
 function go(name, arg) {
   stopTimers(); clearTimeout(mm); stopFX(); stage.classList.remove("gray");
-  cur = name; R[name](arg);
+  const was = cur; cur = name; R[name](arg);
+  if (name === "main" && was === "game") maybeShowAd();
 }
 function ynScreen(bgk, title, sub, yes, no) {
   setBg(bgk); Y = {yes, no};
@@ -563,6 +582,7 @@ ui.addEventListener("click", e => {
   }
   Object.assign(S, r.player);
   $("#loader").remove();
+  initAds();
   if (S.lang) document.documentElement.lang = S.lang;
   if (!S.lang) go("lang"); else if (pendingInvite) go("invite"); else go("main");
 })();
