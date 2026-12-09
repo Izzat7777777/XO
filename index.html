@@ -367,8 +367,15 @@ function res(text, y, fs) { const r = $("#res"); r.style.cssText = P(384, y, 720
 function hideTurn() { $("#hint").textContent = ""; $("#botc").style.display = "none"; $("#topc").classList.remove("glow"); }
 /* Bot bilan g'alaba: ball serverda yoziladi (8 soniyada ko'pi bilan bitta) */
 function botWin() {
+  const before = S.points;
   S.points++;
-  api("bot_win").then(r => { if (r && r.player) Object.assign(S, r.player); else S.points--; });
+  api("bot_win").then(r => {
+    if (r && r.player) Object.assign(S, r.player); else S.points = before;
+    if (CONFIG.ADSGRAM_DEBUG && S.points <= before) {
+      const why = !r ? "server javob bermadi (tarmoq yoki funksiya xatosi)" : r.error ? "server xatosi: " + r.error + " (funksiya yangilanmagan bo'lishi mumkin)" : "ball berilmadi (8 soniyadan tez g'alaba yoki SQL funksiyasi yo'q)";
+      try { tg.showAlert("Bot balli: " + why); } catch (e) {}
+    }
+  });
 }
 function finish(w) {
   adGameDone(); G.over = true; stopTimers(); $("#board").insertAdjacentHTML("beforeend", lineSvg(w.line)); hideTurn();
@@ -582,7 +589,13 @@ ui.addEventListener("click", e => {
 /* ===== BOSHLASH ===== */
 (async () => {
   if (CONFIG.TELEGRAM_ONLY && !(tg && tg.initData)) {
-    $("#loader").innerHTML = `<div style="text-align:center;padding:28px;line-height:1.5;font-size:22px">Bu o‘yin faqat Telegram ichida ishlaydi.<br>This game works only inside Telegram.<br>Эта игра работает только в Telegram.<br><br><a href="${CONFIG.BOT_LINK}" style="display:inline-block;background:#f26b1d;color:#fff;padding:14px 28px;border-radius:30px;text-decoration:none;font-weight:900">Telegram</a></div>`;
+    $("#loader").innerHTML = `<div style="max-width:420px;padding:28px;text-align:center;line-height:1.45;font-size:18px">
+      <div style="font-size:60px">❌⭕</div>
+      <h1 style="margin:8px 0 10px;font-size:34px">XO Duel</h1>
+      <p>A fast online tic-tac-toe duel inside Telegram. Challenge a friend from your contacts, get matched with a random player, or practice against a bot.</p>
+      <p>Real-time matches · 15 languages · points for every win</p>
+      <p style="opacity:.9">Bu o‘yin faqat Telegram ichida ishlaydi.<br>Эта игра работает только в Telegram.</p>
+      <a href="${CONFIG.BOT_LINK}" style="display:inline-block;margin-top:6px;background:#f26b1d;color:#fff;padding:14px 28px;border-radius:30px;text-decoration:none;font-weight:900">Open in Telegram</a></div>`;
     return;
   }
   await loadAssets();
